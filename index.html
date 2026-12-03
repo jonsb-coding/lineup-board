@@ -26,7 +26,8 @@
 --bg:light-dark(#fbfbf7,#0d1811);--ink:light-dark(#14251a,#e9efe6);--mute:light-dark(#5b6a5f,#9fb0a3);
 --panel:light-dark(#ffffff,#14241a);--line:light-dark(#dfe3d9,#26392c);
 --band:light-dark(#1e4a2b,#10301b);--grass:light-dark(#3a7a45,#2a5f35);--grass2:light-dark(#44874f,#316a3c);
---clay:light-dark(#cf8452,#a8643b);--chalk:#fff;--ball:#e6f03a;--warn:light-dark(#b8441f,#f08a5d)}
+--clay:light-dark(#cf8452,#a8643b);--chalk:#fff;--turf:light-dark(#3a7a45,#2a5f35);--turf2:light-dark(#44874f,#316a3c);--primary:var(--band);--onprimary:#fff;--onball:#1a2a0e;--onaccent:#fff;
+--ball:#e6f03a;--warn:light-dark(#b8441f,#f08a5d)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -42,7 +43,7 @@ input,select{min-height:44px;border:1px solid var(--line);border-radius:10px;bac
 .top h1{font-size:clamp(32px,5vw,46px)}
 .acts{display:flex;gap:8px;flex-wrap:wrap}
 .acts button{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.25);color:#fff}
-.acts .save{background:var(--ball);color:#1a2a0e;border-color:var(--ball);font-weight:600}
+.acts .save{background:var(--ball);color:var(--onball);border-color:var(--ball);font-weight:600}
 .acts .status{font-size:15px;font-weight:600}.acts .status.ok{background:transparent;border-color:transparent;color:rgba(255,255,255,.85);cursor:default}.acts .status.bad{background:#f08a5d;border-color:#f08a5d;color:#2a1206}
 .acts .save:disabled{background:rgba(255,255,255,.1);color:rgba(255,255,255,.75);border-color:rgba(255,255,255,.25);cursor:default}
 .tabs{display:flex;gap:6px;max-width:1240px;margin:14px auto 0;flex-wrap:wrap}
@@ -55,12 +56,12 @@ input,select{min-height:44px;border:1px solid var(--line);border-radius:10px;bac
 .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
 .innbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0}
 .chip{min-width:44px;padding:0 10px;font-weight:600;position:relative}
-.chip.on{background:var(--band);color:#fff;border-color:var(--band)}
+.chip.on{background:var(--primary);color:var(--onprimary);border-color:var(--primary)}
 .chip.miss::after{content:"";position:absolute;top:6px;right:6px;width:7px;height:7px;border-radius:50%;background:var(--warn)}
 .field svg{display:block;width:100%;height:auto;max-height:560px}
 .pill{cursor:pointer}
-.pill rect{fill:#fff;stroke:#1e4a2b;stroke-width:1.5;filter:drop-shadow(0 2px 2px rgba(0,0,0,.3))}
-.pill circle{fill:#1e4a2b}
+.pill rect{fill:#fff;stroke:var(--band);stroke-width:1.5;filter:drop-shadow(0 2px 2px rgba(0,0,0,.3))}
+.pill circle{fill:var(--band)}
 .pill .pa{fill:var(--ball);font:700 11px Barlow,sans-serif;text-anchor:middle}
 .pill .pn{fill:#14251a;font:600 12.5px Barlow,sans-serif}
 .pill.open rect{fill:rgba(255,255,255,.55);stroke-dasharray:4 3}
@@ -137,7 +138,7 @@ textarea{width:100%;min-height:160px;font:14px/1.4 ui-monospace,monospace;border
 .subtabs button{padding:0 6px}
 .subtabs button{flex:1;border:0;background:none;font-weight:600;border-radius:10px}
 .subtabs button.on{background:var(--panel);box-shadow:0 1px 3px rgba(0,0,0,.15)}
-.primary{background:var(--band);color:#fff;border-color:var(--band);font-weight:600}
+.primary{background:var(--primary);color:var(--onprimary);border-color:var(--primary);font-weight:600}
 .mute{color:var(--mute)}
 .glist{display:grid;gap:8px}
 .grow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;text-align:left;padding:10px 14px;min-height:60px;width:100%}
@@ -145,7 +146,7 @@ textarea{width:100%;min-height:160px;font:14px/1.4 ui-monospace,monospace;border
 .grow .gd{font-size:13px;color:var(--mute);line-height:1.2}.grow .go{font-weight:600}.grow .gn{display:block;font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .grow .sc{font:700 22px "Barlow Condensed",sans-serif;white-space:nowrap}
 .badge{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;font:700 16px "Barlow Condensed",sans-serif;color:#fff;background:var(--mute)}
-.badge.W{background:var(--grass)}.badge.L{background:var(--warn)}
+.badge.W{background:var(--grass);color:var(--onaccent)}.badge.L{background:var(--warn)}
 .empty{padding:20px;text-align:center;color:var(--mute);border:1px dashed var(--line);border-radius:14px}
 .gedit{margin-top:14px}
 .gfields{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin:12px 0}
@@ -210,18 +211,32 @@ textarea.in{min-height:70px;margin:0;font:16px/1.4 Barlow,sans-serif}
 .contact button{display:grid;text-align:left;align-content:center;gap:2px;min-height:74px;padding:10px 12px;border-radius:14px;border-width:2px}
 .contact b{font:700 20px/1.1 "Barlow Condensed",sans-serif}.contact small{font-size:13px;line-height:1.25;color:var(--mute)}
 .contact .strong{border-color:var(--grass)}.contact .weak{border-color:var(--clay)}
-.contact .strong.on{background:var(--grass);color:#fff}.contact .weak.on{background:var(--clay);color:#fff}.contact .on small{color:rgba(255,255,255,.9)}
+.contact .strong.on{background:var(--grass);color:var(--onaccent)}.contact .weak.on{background:var(--clay);color:#fff}.contact .on small{color:rgba(255,255,255,.9)}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
 .chips button{border-radius:999px;font-weight:600}.chips button.on{background:var(--grass);border-color:var(--grass);color:#fff}
-.bignext{width:100%;min-height:58px;font:700 22px "Barlow Condensed",sans-serif;background:var(--ball);color:#1a2a0e;border-color:var(--ball)}
+.bignext{width:100%;min-height:58px;font:700 22px "Barlow Condensed",sans-serif;background:var(--ball);color:var(--onball);border-color:var(--ball)}
 .banner{border-radius:16px;padding:14px;background:light-dark(#fff4e6,#33240f);border:2px solid #e0a04a}
 .banner p{margin:0 0 10px}
 .lustrip{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
-.lustrip button{flex:none;border-radius:12px;font-size:15px;padding:0 12px}.lustrip button.on{background:var(--band);color:#fff;border-color:var(--band)}
+.lustrip button{flex:none;border-radius:12px;font-size:15px;padding:0 12px}.lustrip button.on{background:var(--primary);color:var(--onprimary);border-color:var(--primary)}
 .lustrip button em{font-style:normal;color:var(--mute);margin-right:6px}.lustrip button.on em{color:var(--ball)}
 .gtfoot{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between}
 .savebar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:10px 14px;border-radius:14px;background:light-dark(#fbf7dc,#2e2a12);font-size:15px}
 .big{min-height:52px;font-size:18px;width:100%}
+
+/* Team colour schemes. The field keeps its green turf. */
+:root[data-team=redblack]{--band:#121212;--grass:light-dark(#c8102e,#ff4157);--grass2:light-dark(#c8102e,#ff4157);
+ --bg:light-dark(#f8f5f5,#0d0b0b);--panel:light-dark(#ffffff,#1a1616);--line:light-dark(#e6dcdc,#352c2c);--ink:light-dark(#161212,#f4eeee);--mute:light-dark(#6e6262,#ad9e9e);
+ --primary:#c8102e;--onprimary:#fff;--ball:#e3263a;--onball:#fff;--onaccent:#fff;--warn:light-dark(#9c1d1d,#ff8a7a)}
+:root[data-team=neon]{color-scheme:dark;--band:#000;--grass:#39ff14;--grass2:#39ff14;
+ --bg:#0b0b0e;--panel:#151519;--line:#2c2c34;--ink:#f4f4f7;--mute:#a6a6b2;
+ --primary:#39ff14;--onprimary:#000;--ball:#ff2fb3;--onball:#000;--onaccent:#000;--warn:#ff6b9d}
+:root[data-team=neon] .top{border-bottom:3px solid #ff2fb3}
+:root[data-team] .tabs button.on{box-shadow:inset 0 4px 0 var(--ball);color:var(--ink)}
+:root[data-team] .tabs button:not(.on){background:rgba(255,255,255,.08);color:rgba(255,255,255,.7)}
+:root[data-team=redblack] .top{border-bottom:3px solid #c8102e}
+:root[data-team=neon] .res.hit{background:#10260c}:root[data-team=neon] .res.safe{background:#2a0c20;border-color:#ff2fb3}
+:root[data-team=redblack] .res.hit{background:light-dark(#fbe9eb,#2a1114);border-color:var(--grass)}
 @media(prefers-reduced-motion:no-preference){.pill rect{transition:stroke-width .15s}}
 </style>
 </head>
@@ -254,11 +269,11 @@ textarea.in{min-height:70px;margin:0;font:16px/1.4 Barlow,sans-serif}
    <h2 id="fieldtitle">Defense</h2>
    <div class="innbar" id="innbar" aria-label="Choose inning"></div>
    <svg viewBox="0 0 400 390" role="img" aria-label="Softball field with positions">
-    <defs><pattern id="mow" width="40" height="40" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="40" height="40" fill="var(--grass)"/><rect width="20" height="40" fill="var(--grass2)"/></pattern></defs>
+    <defs><pattern id="mow" width="40" height="40" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="40" height="40" fill="var(--turf)"/><rect width="20" height="40" fill="var(--turf2)"/></pattern></defs>
     <path d="M200,330 L30,160 Q200,-100 370,160 Z" fill="url(#mow)"/>
     <path d="M30,160 Q200,-100 370,160" fill="none" stroke="#e6f03a" stroke-width="4" opacity=".85"/>
     <path d="M200,348 L102,252 Q200,128 298,252 Z" fill="var(--clay)"/>
-    <path d="M200,330 L270,260 L200,190 L130,260 Z" fill="var(--grass2)"/>
+    <path d="M200,330 L270,260 L200,190 L130,260 Z" fill="var(--turf2)"/>
     <circle cx="200" cy="262" r="12" fill="var(--clay)"/>
     <circle cx="200" cy="330" r="22" fill="var(--clay)"/>
     <path d="M200,330 L30,160 M200,330 L370,160" stroke="#fff" stroke-width="2"/>
@@ -406,7 +421,8 @@ async function boot(){try{db=window.claude?await window.claude.use('db'):null}ca
 if(S.seeded){S.teams.forEach(t=>{t.def=[];for(let i=0;i<t.innings;i++)autofill(t,i)});delete S.seeded}
 S.teams.forEach(t=>{tid(t);t.games=t.games||[];if(!t.work)syncLine(t)});
 
-function render(){const t=T();clean(t);if(cur>=t.innings)cur=t.innings-1;const ps=posOf(t);
+const THEME_OF=t=>t.theme||({tg8jak1:'redblack',tb8p5sy:'neon'})[t.id]||({spitballers:'redblack',alcabolics:'neon'})[String(t.name||'').toLowerCase()]||'';
+function render(){const t=T();{const th=THEME_OF(t);if(document.documentElement.dataset.team!==th){if(th)document.documentElement.dataset.team=th;else delete document.documentElement.dataset.team}const m=document.querySelector('meta[name=theme-color]');if(m)m.content=th==='neon'?'#000000':th==='redblack'?'#121212':'#1e4a2b'}clean(t);if(cur>=t.innings)cur=t.innings-1;const ps=posOf(t);
  $('tabs').innerHTML=S.teams.map((x,i)=>`<button role="tab" aria-selected="${x===t}" class="${x===t?'on':''}" data-act="team" data-i="${i}">${esc(x.name||'Team '+(i+1))}</button>`).join('');
  $('fieldtitle').textContent=`Inning ${cur+1} defense`;
  $('innbar').innerHTML=Array.from({length:t.innings},(_,i)=>{const miss=ps.some(p=>!(t.def[i]||{})[p]);return `<button class="chip${i===cur?' on':''}${miss?' miss':''}" data-act="inn" data-i="${i}" aria-label="Inning ${i+1}${miss?', has open spots':''}">${i+1}</button>`}).join('');

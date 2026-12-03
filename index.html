@@ -113,6 +113,23 @@ tfoot td{font-size:14px;color:var(--mute)}
 .codebox{margin:12px 0;border:2px solid var(--ball)}.coderow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
 #errbar{position:fixed;left:0;right:0;bottom:0;z-index:99;background:#b3261e;color:#fff;padding:10px max(16px,env(safe-area-inset-left)) calc(10px + env(safe-area-inset-bottom));display:flex;gap:10px;align-items:center;justify-content:space-between;font-size:15px}
 #errbar button{background:#fff;color:#b3261e;border:0;font-weight:700}
+.appfoot{margin-top:40px;padding:20px;border-radius:16px;background:var(--panel);border:1px solid var(--line);display:grid;gap:12px}
+.appfoot h3{margin:0}.appfoot p{margin:4px 0 0;color:var(--mute);font-size:15px}
+.gitem{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:stretch}
+.gitem .gdet{font-size:14px;padding:0 12px}
+.gaddcard{margin-bottom:14px}.gaddcard h3{margin-bottom:2px}
+.gtback{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between}
+.ovgrid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+.ovnext{border:2px solid var(--grass)}
+.ovnext .when{font:700 30px/1.1 "Barlow Condensed",sans-serif;margin:4px 0}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;margin-top:10px}
+.tile{border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.tile b{display:block;font:700 30px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.tile span{font-size:13px;color:var(--mute)}
+.leaders{list-style:none;margin:8px 0 0;padding:0}
+.leaders li{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.leaders li span{color:var(--mute);font-size:14px}.leaders li strong{font-variant-numeric:tabular-nums}
+.ovlast{margin:6px 0 0;font-size:15px}
 .filebtn{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:var(--panel);cursor:pointer}
 .del.arm{background:var(--warn);color:#fff;border-color:var(--warn)}
 .settings{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:14px}
@@ -137,9 +154,10 @@ textarea{width:100%;min-height:160px;font:14px/1.4 ui-monospace,monospace;border
 .lfnew{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr) auto;gap:8px;margin-top:10px;align-items:end}
 .lfnew label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
 @media(max-width:600px){.lfnew{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.lfnew button{grid-column:1/-1}}
-.subtabs{display:flex;gap:4px;background:var(--line);padding:4px;border-radius:14px;margin:4px 0 18px;max-width:520px}
-.subtabs button{padding:0 6px}
-.subtabs button{flex:1;border:0;background:none;font-weight:600;border-radius:10px}
+.subtabs{display:flex;gap:4px;background:var(--line);padding:4px;border-radius:14px;margin:4px 0 18px;max-width:660px;overflow-x:auto;scrollbar-width:none}
+.subtabs::-webkit-scrollbar{display:none}
+.subtabs button{padding:0 10px;flex:1 0 auto;font-size:15px}
+.subtabs button{flex:1 0 auto;min-width:auto;border:0;background:none;font-weight:600;border-radius:10px;padding:0 7px;font-size:14px}
 .subtabs button.on{background:var(--panel);box-shadow:0 1px 3px rgba(0,0,0,.15)}
 .primary{background:var(--primary);color:var(--onprimary);border-color:var(--primary);font-weight:600}
 .mute{color:var(--mute)}
@@ -274,7 +292,33 @@ textarea.in{min-height:70px;margin:0;font:16px/1.4 Barlow,sans-serif}
  <p class="note" id="savenote">Every change saves automatically.</p>
  <textarea id="copybox" hidden readonly aria-label="Lineup text to copy"></textarea>
  <div class="card codebox" id="codebox" hidden><h3>Enter your team code</h3><p class="mute" id="codemsg" style="margin:4px 0 10px"></p><div class="coderow"><input type="password" id="codeIn" autocomplete="current-password" aria-label="Team code" placeholder="Team code"><button class="primary" data-act="code">Unlock</button></div></div>
- <div class="subtabs" role="tablist"><button data-act="view" data-v="lineup" id="vbL">Lineup</button><button data-act="view" data-v="game" id="vbG">Gametime</button><button data-act="view" data-v="stats" id="vbS">Games &amp; stats</button></div>
+ <div class="subtabs" role="tablist"><button data-act="view" data-v="overview" id="vb_overview" role="tab">Overview</button><button data-act="view" data-v="roster" id="vb_roster" role="tab">Roster</button><button data-act="view" data-v="lineup" id="vb_lineup" role="tab">Lineup</button><button data-act="view" data-v="games" id="vb_games" role="tab">Games</button><button data-act="view" data-v="stats" id="vb_stats" role="tab">Stats</button></div>
+ <div id="viewOverview" hidden><div id="ov"></div></div>
+ <div id="viewRoster" hidden>
+ <section>
+  <div class="sechead"><h2>Roster</h2><p>Auto-fill puts players at their primary position first, then the other spots you list. Tick Out for players missing this game.</p></div>
+  <div class="card">
+   <div class="settings">
+    <label>Team name<input type="text" id="tname" data-t="name"></label>
+    <label>Format<select id="tformat" data-t="format"><option value="10">Slowpitch · 10 fielders</option><option value="9">Fastpitch · 9 fielders</option></select></label>
+    <label>Innings<input type="number" id="tinn" data-t="innings" min="1" max="12" style="width:90px"></label>
+   </div>
+   <div class="roster" id="roster"></div>
+   <div class="rrow addrow">
+    <input type="text" id="nNum" placeholder="#" aria-label="New player number" inputmode="numeric">
+    <input type="text" id="nName" placeholder="New player name" aria-label="New player name">
+    <span id="nPrimWrap"></span>
+    <input type="text" class="pf" id="nPref" placeholder="Other spots" aria-label="New player other positions">
+    <button data-act="add" style="grid-column:auto/span 2">Add player</button>
+   </div>
+  </div>
+ </section>
+  <section class="sec">
+   <div class="sechead"><h2>Backup</h2><p>Your teams sync online automatically. A backup file is an extra safety copy you can keep or restore from.</p></div>
+   <div class="tools" style="margin:0"><button data-act="backup">Save backup file</button><label class="filebtn" for="restoreFile">Restore from backup</label><input type="file" id="restoreFile" accept="application/json,.json" hidden></div>
+   <p class="mute" id="bknote" style="font-size:15px"></p>
+  </section>
+ </div>
  <div id="viewLineup">
  <div class="card linefor"><div class="lfrow"><label>Lineup for<select id="lineFor" aria-label="Which game this lineup is for"></select></label></div><div id="lfInfo"></div></div>
  <div class="main">
@@ -315,37 +359,16 @@ textarea.in{min-height:70px;margin:0;font:16px/1.4 Barlow,sans-serif}
   <div class="scroll"><table id="grid"></table></div>
  </section>
 
- <section class="sec">
-  <div class="sechead"><h2>Roster</h2><p>Auto-fill puts players at their primary position first, then the other spots you list. Tick Out for players missing this game.</p></div>
-  <div class="card">
-   <div class="settings">
-    <label>Team name<input type="text" id="tname" data-t="name"></label>
-    <label>Format<select id="tformat" data-t="format"><option value="10">Slowpitch · 10 fielders</option><option value="9">Fastpitch · 9 fielders</option></select></label>
-    <label>Innings<input type="number" id="tinn" data-t="innings" min="1" max="12" style="width:90px"></label>
-   </div>
-   <div class="roster" id="roster"></div>
-   <div class="rrow addrow">
-    <input type="text" id="nNum" placeholder="#" aria-label="New player number" inputmode="numeric">
-    <input type="text" id="nName" placeholder="New player name" aria-label="New player name">
-    <span id="nPrimWrap"></span>
-    <input type="text" class="pf" id="nPref" placeholder="Other spots" aria-label="New player other positions">
-    <button data-act="add" style="grid-column:auto/span 2">Add player</button>
-   </div>
-  </div>
- </section>
-  <section class="sec">
-   <div class="sechead"><h2>Backup</h2><p>Your teams sync online automatically. A backup file is an extra safety copy you can keep or restore from.</p></div>
-   <div class="tools" style="margin:0"><button data-act="backup">Save backup file</button><label class="filebtn" for="restoreFile">Restore from backup</label><input type="file" id="restoreFile" accept="application/json,.json" hidden></div>
-   <p class="mute" id="bknote" style="font-size:15px"></p>
-  </section>
  </div>
  <div id="viewGame" hidden><div id="gt"></div></div>
- <div id="viewStats" hidden>
-  <div class="sechead"><h2 id="recTitle">Games</h2><button class="primary" data-act="newgame">Add game</button></div>
-  <p class="sechead" style="margin-top:-4px"><span class="mute" id="recLine"></span></p>
+ <div id="viewGames" hidden>
+  <div class="sechead"><h2 id="recTitle">Games</h2><span class="mute" id="recLine"></span></div>
+  <div class="card gaddcard"><h3>Add a game</h3><div class="lfnew"><label>Date<input type="date" id="gaDate"></label><label>Opponent<input type="text" id="gaOpp" placeholder="Who are you playing?"></label><button class="primary" data-act="gadd">Add game</button></div><p class="mute" style="margin:8px 0 0;font-size:14px">It uses the lineup open in the Lineup tab. Tap a game to keep score in Gametime.</p></div>
   <div class="glist" id="glist"></div>
   <div class="card gedit" id="gedit" hidden></div>
-  <section class="sec">
+ </div>
+ <div id="viewStats" hidden>
+  <section>
    <div class="sechead"><h2>Season stats</h2><p>Tap a column to sort. AVG = H/AB · SC AVG = strong contact/AB · OBP = (H+BB)/(AB+BB) · SLG = total bases/AB</p></div>
    <div class="scroll"><table id="season" class="season"></table></div>
   </section>
@@ -354,6 +377,11 @@ textarea.in{min-height:70px;margin:0;font:16px/1.4 Barlow,sans-serif}
    <div id="pnotes" class="pnotes"></div>
   </section>
  </div>
+ <footer class="appfoot">
+  <div><h3>Share Lineup Board</h3><p>Send the app to a teammate. They open the link in Safari and tap Share → Add to Home Screen.</p></div>
+  <div class="tools" style="margin:0"><button class="primary" data-act="share">Share app link</button><button data-act="copylink">Copy link</button></div>
+  <p class="mute" id="sharenote" style="margin:8px 0 0;font-size:14px"></p>
+ </footer>
 </div>
 
 <script>
@@ -487,8 +515,8 @@ function render(){if(!S.teams.every(isTeam)){S.teams=S.teams.filter(isTeam);if(!
  {const v=$('nPrim')?$('nPrim').value:'';$('nPrimWrap').innerHTML=primSel(t,v,'id="nPrim" aria-label="New player primary position"')}
  $('tname').value=t.name;$('tformat').value=String(t.format);$('tinn').value=t.innings;
  $('roster').innerHTML=`<div class="rrow head"><span>#</span><span>Name</span><span>Primary position</span><span>Other spots they can play</span><span>Status</span><span></span></div>`+t.players.map(p=>`<div class="rrow${p.out?' isout':''}"><input type="text" value="${esc(p.num)}" data-f="num" data-id="${p.id}" aria-label="Number" inputmode="numeric"><input type="text" value="${esc(p.name)}" data-f="name" data-id="${p.id}" aria-label="Name">${primSel(t,p.prim,`data-f="prim" data-id="${p.id}" aria-label="Primary position for ${esc(p.name)}"`)}<input type="text" class="pf" value="${esc(p.pref)}" data-f="pref" data-id="${p.id}" aria-label="Other spots" placeholder="Others, e.g. 2B, 3B"><label><input type="checkbox" data-f="out" data-id="${p.id}" ${p.out?'checked':''}> Out</label><button class="del${armed===p.id?' arm':''}" data-act="del" data-id="${p.id}">${armed===p.id?'Tap to confirm':'Remove'}</button></div>`).join('');
- $('viewLineup').hidden=view!=='lineup';$('viewStats').hidden=view!=='stats';$('vbL').className=view==='lineup'?'on':'';$('vbS').className=view==='stats'?'on':'';$('vbL').setAttribute('aria-selected',view==='lineup');$('vbS').setAttribute('aria-selected',view==='stats');
- if(view==='stats')renderStats();if(view==='game')renderGT();$('viewGame').hidden=view!=='game';$('vbG').className=view==='game'?'on':'';$('vbG').setAttribute('aria-selected',view==='game');
+ VIEWS.forEach(v=>{const p=$(VIEWEL[v]);if(p)p.hidden=v!==view;const tb=$('vb_'+v);if(tb){tb.className=v===view?'on':'';tb.setAttribute('aria-selected',v===view)}});
+ if(view==='games'||view==='stats'||view==='overview')renderStats();if(view==='overview')renderOverview();if(view==='game')renderGT();
  // save state
  setStatus();
  {const gs=t.games.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||''));const lg=t.lineFor&&t.games.find(x=>x.id===t.lineFor);
@@ -562,10 +590,12 @@ function openSheet(){const g=svgG();sheet(T(),g);$('paper').innerHTML=g.out();$(
 
 
 const STATS=[['AB','At bats'],['R','Runs'],['H','Hits'],['2B','Doubles'],['3B','Triples'],['HR','Home runs'],['RBI','RBI'],['BB','Walks'],['K','Strikeouts'],['E','Errors'],['SC','Strong contact'],['WC','Weak contact']];
-let view='lineup',gsel=null,gopen=null,garm=false,sortK='order';
+const VIEWS=['overview','roster','lineup','games','stats','game'],VIEWEL={overview:'viewOverview',roster:'viewRoster',lineup:'viewLineup',games:'viewGames',stats:'viewStats',game:'viewGame'},HASH={overview:'overview',roster:'roster',lineup:'lineup',games:'games',stats:'stats',game:'gametime'};
+const setHash=()=>{try{history.replaceState(null,'','#'+HASH[view])}catch(_){try{location.hash=HASH[view]}catch(__){}}};
+let view='overview',gsel=null,gopen=null,garm=false,sortK='order';
 const today=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10)};
 const fdate=s=>{if(!s)return'No date';const d=new Date(s+'T12:00');return isNaN(d)?s:d.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})};
-const res=g=>g.us===''||g.them===''||g.us==null||g.them==null?'':(+g.us>+g.them?'W':+g.us<+g.them?'L':'T');
+const res=g=>g.us===''||g.them===''||g.us==null||g.them==null||(+g.us===0&&+g.them===0&&!(g.log&&g.log.length))?'':(+g.us>+g.them?'W':+g.us<+g.them?'L':'T');
 const line=s=>{s=s||{};const b=[];const AB=+s.AB||0,H=+s.H||0;if(AB||H)b.push(`${H}-for-${AB}`);
  [['2B','2B'],['3B','3B'],['HR','HR'],['RBI','RBI'],['R','R'],['BB','BB'],['K','K'],['E','E'],['SC','strong'],['WC','weak']].forEach(([k,l])=>{const v=+s[k]||0;if(v)b.push(v>1?`${v} ${l}`:l)});return b.join(' · ')||'No stats yet'};
 const f3=(n,d)=>d?(n/d).toFixed(3).replace(/^0(?=\.)/,''):'-';
@@ -576,7 +606,8 @@ function renderStats(){const t=T();t.games=t.games||[];const G=t.games.slice().s
  const rec={W:0,L:0,T:0};let rf=0,ra=0;G.forEach(g=>{const r=res(g);if(r){rec[r]++;rf+=+g.us;ra+=+g.them}});
  $('recTitle').textContent=`${t.name} games`;
  $('recLine').textContent=G.length?`Record ${rec.W}-${rec.L}${rec.T?'-'+rec.T:''} · Runs scored ${rf}, allowed ${ra} · ${G.length} game${G.length>1?'s':''}`:'';
- $('glist').innerHTML=G.length?G.map(g=>{const r=res(g);return `<button class="grow${g.id===gsel?' on':''}" data-act="gsel" data-id="${g.id}"><span class="badge ${r}">${r||'–'}</span><span><span class="gd">${esc(fdate(g.date))}</span><br><span class="go">vs ${esc(g.opp||'Opponent TBD')}</span>${g.notes?`<span class="gn">${esc(g.notes)}</span>`:''}</span><span class="sc">${r?`${esc(g.us)}–${esc(g.them)}`:''}</span></button>`}).join(''):'<div class="empty">No games yet. Tap Add game after your first game to log the score and how everyone did.</div>';
+ $('glist').innerHTML=G.length?G.map(g=>{const r=res(g),live=g.id===t.live,played=(g.log&&g.log.length)||r;return `<div class="gitem"><button class="grow${g.id===gsel?' on':''}" data-act="gplay" data-id="${g.id}" aria-label="Open gametime for ${esc(fdate(g.date))} vs ${esc(g.opp||'Opponent TBD')}"><span class="badge ${r}">${r||'–'}</span><span><span class="gd">${esc(fdate(g.date))}${live?' · in progress':played?'':' · tap to score'}</span><br><span class="go">vs ${esc(g.opp||'Opponent TBD')}</span>${g.notes?`<span class="gn">${esc(g.notes)}</span>`:''}</span><span class="sc">${r?`${esc(g.us)}–${esc(g.them)}`:''}</span></button><button class="gdet" data-act="gdetails" data-id="${g.id}">Details</button></div>`}).join(''):'<div class="empty">No games yet. Add your next game above, then tap it on game day to keep score.</div>';
+ {const d=$('gaDate');if(d&&!d.value)d.value=today()}
  const g=t.games.find(x=>x.id===gsel),ed=$('gedit');
  if(!g){ed.hidden=true;gsel=null}else{ed.hidden=false;g.stats=g.stats||{};
   const inG=lineupOf(t,g).map(id=>P(t,id)),notIn=t.players.filter(p=>!g.stats[p.id]);
@@ -634,6 +665,39 @@ function gtPosList(t,g){const L=g.lineup||{def:t.def,innings:t.innings},N=L.inni
  ${i!==(num(g.inn)||1)?`<button class="gpnow" data-act="gtpinn" data-d="0">Back to this inning (${num(g.inn)||1})</button>`:''}
  <ul>${posOf(t).map(x=>{const p=P(t,d[x]);return `<li><b>${x}</b><span>${p?esc(p.name):'<em>Open</em>'}<small>${NAMES[x]}</small></span></li>`}).join('')}</ul>
  ${sit.length?`<p class="gpsit"><b>Sitting:</b> ${sit.map(p=>esc(p.name)).join(', ')}</p>`:''}</aside>`}
+function renderOverview(){const t=T(),G=(t.games||[]).slice(),td=today();
+ const up=G.filter(g=>(g.date||'')>=td&&!res(g)).sort((a,b)=>(a.date||'').localeCompare(b.date||''));
+ const live=G.find(g=>g.id===t.live&&g.date===td);const next=live||up[0];
+ const done=G.filter(g=>res(g)).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+ const rec={W:0,L:0,T:0};let rf=0,ra=0;done.forEach(g=>{rec[res(g)]++;rf+=num(g.us);ra+=num(g.them)});
+ const pl=t.players.map(p=>({p,o:totals(t,p.id)}));const tt={};STATS.forEach(([k])=>tt[k]=pl.reduce((n,r)=>n+r.o[k],0));
+ const one=tt.H-tt['2B']-tt['3B']-tt.HR,f=(n,d)=>f3(n,d);
+ const minAB=Math.max(3,done.length);
+ const lead=(lab,key,fmt,ok)=>{const c=pl.filter(r=>ok?ok(r.o):r.o[key]>0).sort((a,b)=>b.o[key]-a.o[key]);if(!c.length||c[0].o[key]<=0)return '';const top=c.filter(r=>r.o[key]===c[0].o[key]).slice(0,2);return `<li><span>${lab}</span><strong>${top.map(r=>esc(r.p.name)).join(', ')} · ${fmt(c[0].o[key])}</strong></li>`};
+ const avgF=v=>v.toFixed(3).replace(/^0(?=\.)/,'');
+ const L=[lead('Batting average','AVG',avgF,o=>o.AB>=minAB),lead('Strong contact avg','SCA',avgF,o=>o.AB>=minAB),lead('Hits','H',v=>v),lead('RBI','RBI',v=>v),lead('Runs','R',v=>v),lead('Home runs','HR',v=>v),lead('Walks','BB',v=>v)].join('');
+ const nl=next&&next.lineup?lineupOf(t,next).map(id=>P(t,id)).filter(Boolean):[];
+ const last=done[0];
+ $('ov').innerHTML=`<div class="ovgrid">
+ <div class="card ovnext"><div class="mute" style="font-size:14px;font-weight:600">${live?'Game in progress':'Next game'}</div>
+  ${next?`<div class="when">${esc(fdate(next.date))}</div><div style="font-size:18px;font-weight:600">vs ${esc(next.opp||'Opponent TBD')}</div>
+   ${live?`<p class="ovlast">Inning ${num(next.inn)||1} · ${esc(t.name)} ${num(next.us)}, ${esc(next.opp||'Them')} ${num(next.them)}</p>`:''}
+   ${nl.length?`<p class="ovlast"><b>Leading off:</b> ${nl.slice(0,3).map(p=>esc(p.name)).join(', ')}</p><p class="mute" style="margin:2px 0 0;font-size:14px">${nl.length} players in the lineup</p>`:''}
+   <div class="tools"><button class="primary" data-act="gplay" data-id="${next.id}">${live?'Back to gametime':'Open gametime'}</button><button data-act="ovlineup" data-id="${next.id}">Lineup</button></div>`
+  :`<p class="ovlast">No upcoming game yet.</p><div class="tools"><button class="primary" data-act="view" data-v="games">Add a game</button></div>`}
+ </div>
+ <div class="card"><h3>Season</h3>
+  <div class="tiles"><div class="tile"><b>${rec.W}-${rec.L}${rec.T?'-'+rec.T:''}</b><span>Record</span></div><div class="tile"><b>${rf}</b><span>Runs scored</span></div><div class="tile"><b>${ra}</b><span>Runs allowed</span></div><div class="tile"><b>${rf-ra>0?'+':''}${rf-ra}</b><span>Run difference</span></div></div>
+  ${last?`<p class="ovlast">Last game: <b>${res(last)==='W'?'Won':res(last)==='L'?'Lost':'Tied'} ${esc(last.us)}–${esc(last.them)}</b> vs ${esc(last.opp||'Opponent TBD')}, ${esc(fdate(last.date))}</p>`:'<p class="ovlast mute">No finished games yet.</p>'}
+ </div>
+ <div class="card"><h3>Team hitting</h3>
+  <div class="tiles"><div class="tile"><b>${f(tt.H,tt.AB)}</b><span>AVG</span></div><div class="tile"><b>${f(tt.H+tt.BB,tt.AB+tt.BB)}</b><span>OBP</span></div><div class="tile"><b>${f(one+2*tt['2B']+3*tt['3B']+4*tt.HR,tt.AB)}</b><span>SLG</span></div><div class="tile"><b>${f(tt.SC,tt.AB)}</b><span>SC AVG</span></div><div class="tile"><b>${tt.H}</b><span>Hits</span></div><div class="tile"><b>${tt.HR}</b><span>Home runs</span></div></div>
+  ${tt.AB?'':'<p class="mute" style="font-size:14px;margin:8px 0 0">Fills in once you score a game in Gametime.</p>'}
+ </div>
+ <div class="card"><h3>Team leaders</h3>${L?`<ul class="leaders">${L}</ul><p class="mute" style="font-size:13px;margin:6px 0 0">Averages need at least ${minAB} at-bats.</p>`:'<p class="mute" style="font-size:15px">Leaders show up after your first scored game.</p>'}
+  <div class="tools"><button data-act="view" data-v="stats">All stats</button></div></div>
+ <div class="card"><h3>Roster</h3><div class="tiles"><div class="tile"><b>${t.players.length}</b><span>Players</span></div><div class="tile"><b>${G.length}</b><span>Games</span></div><div class="tile"><b>${t.format}</b><span>Fielders</span></div></div><div class="tools"><button data-act="view" data-v="roster">Edit roster</button></div></div>
+ </div>`}
 function renderGT(){const t=T(),g=t.games.find(x=>x.id===t.live),el=$('gt');
  if(!g){const recent=t.games.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')).slice(0,4);
   el.innerHTML=`<div class="gtwrap"><div class="card"><h2>Start a game</h2><p class="mute" style="margin:6px 0 12px">Gametime shows who's batting and gives you a button for each thing that can happen. Tap what happened, mark anyone who scored, and move to the next batter. Stats and the score fill in for you.</p>
@@ -662,6 +726,7 @@ function renderGT(){const t=T(),g=t.games.find(x=>x.id===t.live),el=$('gt');
  else{const grp=(c,title)=>`<div class="gtsec">${title}</div><div class="resgrid">${Object.entries(RES).filter(([,v])=>v[3]===c).map(([k,v])=>`<button class="res ${c}" data-act="gtres" data-r="${k}"><b>${v[0]}</b><small>${v[1]}</small></button>`).join('')}</div>`;
   mid=`<p class="mute" style="margin:0;font-size:15px">What happened when ${esc(p.name.split(' ')[0])} batted?</p>${grp('hit','Got a hit')}${grp('safe','Got on base another way')}${grp('out','Made an out')}`}
  el.innerHTML=`<div class="gtlay"><div class="gtwrap">
+ <div class="gtback"><button data-act="view" data-v="games">← All games</button><button data-act="gdetails" data-id="${g.id}">Game details &amp; notes</button></div>
  <div class="board"><div><span>Inning</span><b>${g.inn}</b></div><div><span>${esc(t.name)}</span><b>${num(g.us)}</b><div class="pm"><button data-act="gtus" data-d="-1" aria-label="Our runs minus one">−</button><button data-act="gtus" data-d="1" aria-label="Our runs plus one">+</button></div></div>
  <div><span>${esc(g.opp||'Them')}</span><b>${num(g.them)}</b><div class="pm"><button data-act="gtthem" data-d="-1" aria-label="Their runs minus one">−</button><button data-act="gtthem" data-d="1" aria-label="Their runs plus one">+</button></div></div><div><span>Outs</span><div class="outs">${outsDots}</div></div></div>
  ${g.outs>=3&&gtPhase==='pick'?'':`<div class="batter"><div class="lab">Now batting · ${g.bat+1} of ${n}</div><div class="who">${esc(p.name)}${p.num?`<small>#${esc(p.num)}</small>`:''}</div><div class="today">Today: ${esc(line(g.stats[pid]))}</div><div class="deck">On deck: <b>${nm(1)}</b>${n>2?` · In the hole: ${nm(2)}`:''}</div></div>`}
@@ -680,10 +745,10 @@ function copyText(){const t=T(),ps=posOf(t);const vis=t.order.map(id=>P(t,id)).f
 function act(el){const a=el.dataset.act,t=T(),id=el.dataset.id;if(a!=='del')armed=null;if(a!=='gdel')garm=false;const gm=()=>t.games.find(x=>x.id===gsel);
  switch(a){
   case 'team':S.active=+el.dataset.i;cur=0;pick=null;gsel=null;gopen=null;try{localStorage.setItem(KEY,JSON.stringify({s:S}))}catch(e){}queueSave();render();break;
-  case 'view':view=el.dataset.v;gtPhase='pick';try{location.hash={lineup:'lineup',game:'gametime',stats:'games'}[view]}catch(_){}render();scrollTo(0,0);break;
+  case 'view':view=el.dataset.v;gtPhase='pick';setHash();render();scrollTo(0,0);break;
   case 'gtstart':{snap();syncLine(t);let g=t.lineFor&&t.games.find(x=>x.id===t.lineFor&&!(x.log&&x.log.length));if(!g)g=newGame(t,snapLine(t));const o=($('gtOpp').value||'').trim();if(o)g.opp=o;g.us=g.us||'0';g.them=g.them||'0';g.inn=num(g.inn)||1;g.outs=num(g.outs);g.bat=num(g.bat);g.log=g.log||[];t.live=g.id;gtPhase='pick';changed();scrollTo(0,0);break}
   case 'gtresume':{snap();t.live=id;gtPhase='pick';changed();break}
-  case 'gtend':{const g=t.games.find(x=>x.id===t.live);snap();t.live=null;gtPhase='pick';view='stats';gsel=g?g.id:null;try{location.hash='games'}catch(_){}changed();scrollTo(0,0);save();break}
+  case 'gtend':{const g=t.games.find(x=>x.id===t.live);snap();t.live=null;gtPhase='pick';view='games';gsel=g?g.id:null;setHash();changed();scrollTo(0,0);save();break}
   default:{const g=t.games.find(x=>x.id===t.live);if(!g||!a.startsWith('gt'))break;const lu=lineupOf(t,g);
    if(a==='gtres'){snap();const r=el.dataset.r,pid=lu[num(g.bat)%lu.length];bump(g.stats[pid],RES[r][2],1);if(r==='HR')g.us=String(num(g.us)+1);if(ISOUT(r))g.outs=num(g.outs)+1;g.log.push({t:'ab',pid,r,scored:[],inn:num(g.inn)||1});gtPhase='after';gtAll=false;changed();focusBatter()}
    else if(a==='gtscored'){const e=g.log[g.log.length-1];if(!e||e.t!=='ab')break;snap();const on=!e.scored.includes(id);if(on)e.scored.push(id);else e.scored=e.scored.filter(x=>x!==id);gtScore(g,e,id,on);changed()}
@@ -701,7 +766,13 @@ function act(el){const a=el.dataset.act,t=T(),id=el.dataset.id;if(a!=='del')arme
    else if(a==='gtus'){snap();g.us=String(Math.max(0,num(g.us)+(+el.dataset.d)));changed()}
    else if(a==='gtthem'){snap();g.them=String(Math.max(0,num(g.them)+(+el.dataset.d)));changed()}
   break;}
-  case 'newgame':{snap();const g=newGame(t);gsel=g.id;gopen=null;changed();$('gedit').scrollIntoView({block:'start'});break}
+  case 'gadd':{snap();syncLine(t);const g=newGame(t,snapLine(t));g.date=$('gaDate').value||today();g.opp=($('gaOpp').value||'').trim();$('gaOpp').value='';gsel=null;changed();break}
+  case 'gplay':{const g=t.games.find(x=>x.id===id);if(!g)break;snap();t.live=g.id;g.inn=num(g.inn)||1;g.outs=num(g.outs);g.bat=num(g.bat);g.log=g.log||[];gtPhase='pick';gtPosInn=null;view='game';setHash();changed();scrollTo(0,0);break}
+  case 'ovlineup':{const g=t.games.find(x=>x.id===id);if(!g)break;snap();switchLine(t,g.id);cur=0;pick=null;view='lineup';setHash();changed();scrollTo(0,0);break}
+  case 'gdetails':{view='games';gsel=id;gopen=null;setHash();render();const e=$('gedit');if(e)e.scrollIntoView({block:'start'});break}
+  case 'share':case 'copylink':{const url=location.origin+location.pathname,n=$('sharenote');const lock=' If your board has a team code, send them the code too.';
+   if(a==='share'&&navigator.share){navigator.share({title:'Lineup Board',text:'Our softball lineups, scoring and stats:',url}).then(()=>{n.textContent='Shared.'+lock},()=>{})}
+   else{(navigator.clipboard?navigator.clipboard.writeText(url):Promise.reject()).then(()=>{n.textContent='Link copied: '+url+'.'+lock},()=>{n.textContent='Copy this link: '+url+lock})}break}
   case 'gsel':gsel=gsel===id?null:id;gopen=null;render();if(gsel)$('gedit').scrollIntoView({block:'start'});break;
   case 'gclose':gsel=null;gopen=null;render();break;
   case 'gopen':gopen=gopen===id?null:id;render();break;
@@ -713,7 +784,7 @@ function act(el){const a=el.dataset.act,t=T(),id=el.dataset.id;if(a!=='del')arme
   case 'lfcreate':{snap();syncLine(t);const g=newGame(t,snapLine(t));g.date=$('lfDate').value||today();g.opp=($('lfOpp').value||'').trim();t.lineFor=g.id;changed();$('savenote').textContent=`Lineup saved to ${fdate(g.date)} vs ${g.opp||'Opponent TBD'}. Pick "Next game" above to start a new one.`;break}
   case 'lfcopy':{snap();loadLine(t,t.work);changed();break}
   case 'lfwork':{snap();switchLine(t,null);cur=0;pick=null;changed();break}
-  case 'glineup':{const g=gm();if(!g)break;snap();switchLine(t,g.id);cur=0;pick=null;view='lineup';try{location.hash='lineup'}catch(_){}changed();scrollTo(0,0);break}
+  case 'glineup':{const g=gm();if(!g)break;snap();switchLine(t,g.id);cur=0;pick=null;view='lineup';setHash();changed();scrollTo(0,0);break}
   case 'inn':cur=+el.dataset.i;pick=null;render();break;
   case 'pick':pick=pick===el.dataset.p?null:el.dataset.p;render();if(pick)$('picker').scrollIntoView({block:'nearest'});break;
   case 'close':pick=null;render();break;
@@ -769,7 +840,7 @@ function endDrag(){if(!drag)return;const d=drag;drag=null;d.li.classList.remove(
  const t=T();t.order=ids.concat(t.order.filter(id=>!ids.includes(id)));undo.push(d.start);changed()}
 document.addEventListener('pointerup',endDrag);document.addEventListener('pointercancel',endDrag);
 
-try{view={'#gametime':'game','#games':'stats'}[location.hash]||'lineup'}catch(_){}
+try{const hv=Object.keys(HASH).find(k=>'#'+HASH[k]===location.hash);view=hv||'overview'}catch(_){}
 render();
 addEventListener('error',e=>{try{$('errmsg').textContent='Something went wrong: '+(e.message||'unknown error')+'. Your data is saved.';$('errbar').hidden=false}catch(_){}});
 const SCHEME_KEY='lb-scheme';

@@ -111,6 +111,8 @@ tfoot td{font-size:14px;color:var(--mute)}
 .rrow.isout input[type=text],.rrow.isout select{opacity:.55}
 .rrow select.prim{font-weight:600}
 .codebox{margin:12px 0;border:2px solid var(--ball)}.coderow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+#errbar{position:fixed;left:0;right:0;bottom:0;z-index:99;background:#b3261e;color:#fff;padding:10px max(16px,env(safe-area-inset-left)) calc(10px + env(safe-area-inset-bottom));display:flex;gap:10px;align-items:center;justify-content:space-between;font-size:15px}
+#errbar button{background:#fff;color:#b3261e;border:0;font-weight:700}
 .filebtn{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:var(--panel);cursor:pointer}
 .del.arm{background:var(--warn);color:#fff;border-color:var(--warn)}
 .settings{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:14px}
@@ -249,6 +251,7 @@ textarea.in{min-height:70px;margin:0;font:16px/1.4 Barlow,sans-serif}
 </style>
 </head>
 <body>
+<div id="errbar" hidden role="alert"><span id="errmsg">Something went wrong.</span> <button data-act="reload">Reload</button></div>
 <header class="top">
  <div class="toprow">
   <h1>Lineup board</h1>
@@ -362,9 +365,11 @@ const KEY='softball-lineup-draft-v1';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let S;try{S=JSON.parse($('state').textContent)}catch(e){S={active:0,teams:[]}}
+const isTeam=o=>!!(o&&typeof o==='object'&&!Array.isArray(o)&&typeof o.name==='string'&&Array.isArray(o.players));
+const SEED=JSON.parse(JSON.stringify(S));
 let downloads=null,cur=0,pick=null,armed=null,undo=[];
 let db=null,ready=false,saveState='loading',timer=null,writing=new Set(),lastJ={},remoteWaiting=false,localDraft=false;
-try{const d=JSON.parse(localStorage.getItem(KEY)||'null');if(d&&d.s&&d.s.teams){S=d.s;localDraft=true}}catch(e){}
+try{const d=JSON.parse(localStorage.getItem(KEY)||'null');const good=d&&d.s&&Array.isArray(d.s.teams)?d.s.teams.filter(isTeam):[];if(good.length){S={active:Math.min(+d.s.active||0,good.length-1),teams:good};localDraft=true}}catch(e){}
 
 const T=()=>S.teams[S.active]||S.teams[0];
 const P=(t,id)=>t.players.find(p=>p.id===id);
@@ -421,13 +426,15 @@ const save=()=>{if(db&&ready)flush()};
 function applyRemote(){if(drag||(document.activeElement&&/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName))){remoteWaiting=true;return}remoteWaiting=false;render()}
 document.addEventListener('focusout',()=>{if(remoteWaiting)setTimeout(applyRemote,50)});
 // Shared online storage: a Netlify Function (netlify/functions/api.mjs) backed by Netlify Blobs.
-const API={async req(method,url,body){let r;try{r=await fetch(url,{method,cache:'no-store',headers:{'content-type':'application/json','x-team-code':lsGet(CODEKEY)||''},body})}catch(e){throw{code:'unavailable'}}
-  if(r.status===401)throw{code:'team_code'};if(r.status===413)throw{code:'quota_exceeded'};if(!r.ok)throw{code:'unavailable',status:r.status};return r.json()}};
+const API={async call(body){let r;try{r=await fetch('/api/db?t='+Date.now(),{method:'POST',cache:'no-store',headers:{'content-type':'application/json','x-team-code':lsGet(CODEKEY)||''},body:JSON.stringify(body)})}catch(e){throw{code:'unavailable'}}
+  if(r.status===401)throw{code:'team_code'};if(r.status===413)throw{code:'quota_exceeded'};if(!r.ok)throw{code:'unavailable',status:r.status};
+  let j;try{j=await r.json()}catch(e){throw{code:'unavailable'}}if(!j||j.op!==body.op)throw{code:'unavailable'};return j}};
 const snapOf=(id,data,exists)=>({id,exists,data:()=>data,metadata:{hasPendingWrites:false,fromCache:false}});
-const netDb={doc:path=>({get:async()=>{const r=await API.req('GET','/api/doc?path='+encodeURIComponent(path));return snapOf(path.split('/').pop(),r.data,!!r.exists)},
-  set:async d=>{await API.req('PUT','/api/doc?path='+encodeURIComponent(path),JSON.stringify(d))}}),
+const netDb={doc:path=>({get:async()=>{const r=await API.call({op:'get',path});return snapOf(path.split('/').pop(),r.data,!!r.exists)},
+  set:async d=>{await API.call({op:'set',path,data:d})}}),
+ list:async()=>(await API.call({op:'list'})).docs||[],
  collection:()=>({onSnapshot:next=>{let busy=false;const poll=async()=>{if(busy||document.hidden||!ready)return;busy=true;
-   try{const r=await API.req('GET','/api/list');next({docChanges:()=>(r.docs||[]).map(d=>({type:'modified',doc:snapOf(d.id,d.data,true)}))});if(saveState==='offline'&&!timer)flush()}catch(e){}busy=false};
+   try{const docs=await netDb.list();next({docChanges:()=>docs.map(d=>({type:'modified',doc:snapOf(d.id,d.data,true)}))});if(saveState==='offline'&&!timer)flush()}catch(e){}busy=false};
    const iv=setInterval(poll,10000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});addEventListener('focus',poll);addEventListener('online',()=>{poll();if(lsGet(UNSYNC))flush()});return()=>clearInterval(iv)}})};
 function askCode(msg){saveState='locked';setStatus();const c=$('codebox');c.hidden=false;$('codemsg').textContent=msg||'This board is locked with a team code. Enter it once on this device.';setTimeout(()=>$('codeIn').focus(),50)}
 let booting=false;
@@ -438,13 +445,15 @@ async function boot(){if(booting)return;booting=true;db=/^https?:$/.test(locatio
  try{const m=await Promise.race([db.doc('board/meta').get(),to(12000)]);
   const keepLocal=!!(lsGet(UNSYNC)&&localDraft);
   if(m.exists&&!keepLocal){const md=m.data()||{},ids=md.teams||[];const docs=await Promise.all(ids.map(id=>db.doc('teams/'+id).get()));
-   const teams=docs.filter(d=>d.exists).map(d=>{const o=JSON.parse(JSON.stringify(d.data()));lastJ['teams/'+d.id]=stable(o);return o});
+   let teams=docs.filter(d=>d.exists&&isTeam(d.data())).map(d=>{const o=JSON.parse(JSON.stringify(d.data()));o.id=d.id;lastJ['teams/'+d.id]=stable(o);return o});
+   if(teams.length<ids.length||!teams.length){const all=(await db.list()).filter(d=>isTeam(d.data));const have=new Set(teams.map(t=>t.id));const rank=id=>{const k=SEED.teams.findIndex(t=>t.id===id);return k<0?99:k};
+    all.filter(d=>!have.has(d.id)).sort((x,y)=>rank(x.id)-rank(y.id)).forEach(d=>{const o=JSON.parse(JSON.stringify(d.data));o.id=d.id;lastJ['teams/'+d.id]=stable(o);teams.push(o)})}
    if(teams.length){const mine=+S.active||0;S={active:Math.min(mine,teams.length-1),teams};lastJ['board/meta']=stable({teams:S.teams.map(tid),active:+md.active||0});undo=[];try{localStorage.setItem(KEY,JSON.stringify({s:S}))}catch(e){}}}
   ready=true;$('codebox').hidden=true;
   $('savenote').textContent=keepLocal&&m.exists?'Synced the changes you made offline on this device. Everyone using the app now sees the same lineups and stats.':'Everyone using this app shares the same lineups, games and stats. Changes sync automatically.';
   S.teams.forEach(t=>{tid(t);if(!t.work)syncLine(t)});render();await flush();if(saveState==='saving'||saveState==='loading'){saveState='saved';setStatus()}
   db.collection('teams').onSnapshot(snap=>{let hit=false;snap.docChanges().forEach(ch=>{if(ch.type==='removed'||ch.doc.metadata.hasPendingWrites)return;const path='teams/'+ch.doc.id,o=JSON.parse(JSON.stringify(ch.doc.data()||{})),j=stable(o);
-    if(j===lastJ[path]||writing.has(path)||timer)return;let i=S.teams.findIndex(t=>t.id===ch.doc.id);lastJ[path]=j;if(i<0){S.teams.push(o)}else S.teams[i]=o;hit=true});if(hit){undo=[];try{localStorage.setItem(KEY,JSON.stringify({s:S}))}catch(e){}applyRemote()}},e=>{});
+    if(!isTeam(o)||j===lastJ[path]||writing.has(path)||timer)return;let i=S.teams.findIndex(t=>t.id===ch.doc.id);if(i<0)return;o.id=ch.doc.id;lastJ[path]=j;S.teams[i]=o;hit=true});if(hit){undo=[];try{localStorage.setItem(KEY,JSON.stringify({s:S}))}catch(e){}applyRemote()}},e=>{});
  }catch(e){if(e&&e.code==='team_code'){booting=false;askCode();return}
   saveState='offline';setStatus();$('savenote').textContent='Can’t reach the team database right now. Everything is saved on this device and will sync when you’re back online.';setTimeout(()=>{if(!ready)boot()},8000)}
  booting=false}
@@ -453,7 +462,7 @@ if(S.seeded){S.teams.forEach(t=>{t.def=[];for(let i=0;i<t.innings;i++)autofill(t
 S.teams.forEach(t=>{tid(t);t.games=t.games||[];if(!t.work)syncLine(t)});
 
 const THEME_OF=t=>t.theme||({tg8jak1:'redblack',tb8p5sy:'neon'})[t.id]||({spitballers:'redblack',alcabolics:'neon'})[String(t.name||'').toLowerCase()]||'';
-function render(){const t=T();{const th=THEME_OF(t);if(document.documentElement.dataset.team!==th){if(th)document.documentElement.dataset.team=th;else delete document.documentElement.dataset.team}const m=document.querySelector('meta[name=theme-color]');if(m)m.content=th==='neon'?'#000000':th==='redblack'?'#121212':'#1e4a2b'}clean(t);if(cur>=t.innings)cur=t.innings-1;const ps=posOf(t);
+function render(){if(!S.teams.every(isTeam)){S.teams=S.teams.filter(isTeam);if(!S.teams.length)S=JSON.parse(JSON.stringify(SEED));S.active=Math.min(+S.active||0,S.teams.length-1)}const t=T();{const th=THEME_OF(t);if(document.documentElement.dataset.team!==th){if(th)document.documentElement.dataset.team=th;else delete document.documentElement.dataset.team}const m=document.querySelector('meta[name=theme-color]');if(m)m.content=th==='neon'?'#000000':th==='redblack'?'#121212':'#1e4a2b'}clean(t);if(cur>=t.innings)cur=t.innings-1;const ps=posOf(t);
  $('tabs').innerHTML=S.teams.map((x,i)=>`<button role="tab" aria-selected="${x===t}" class="${x===t?'on':''}" data-act="team" data-i="${i}">${esc(x.name||'Team '+(i+1))}</button>`).join('');
  $('fieldtitle').textContent=`Inning ${cur+1} defense`;
  $('innbar').innerHTML=Array.from({length:t.innings},(_,i)=>{const miss=ps.some(p=>!(t.def[i]||{})[p]);return `<button class="chip${i===cur?' on':''}${miss?' miss':''}" data-act="inn" data-i="${i}" aria-label="Inning ${i+1}${miss?', has open spots':''}">${i+1}</button>`}).join('');
@@ -720,9 +729,10 @@ function act(el){const a=el.dataset.act,t=T(),id=el.dataset.id;if(a!=='del')arme
    t.players.push({id:'x'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name:nm,num:$('nNum').value.trim(),prim:$('nPrim').value,pref:$('nPref').value.trim()});
    $('nName').value=$('nNum').value=$('nPref').value='';$('nPrim').value='';changed();$('nNum').focus();break}
   case 'del':if(armed===id){snap();t.players=t.players.filter(p=>p.id!==id);armed=null;changed()}else{armed=id;render()}break;
-  case 'undo':if(undo.length){S=JSON.parse(undo.pop());pick=null;try{localStorage.setItem(KEY,JSON.stringify({s:S}))}catch(e){}queueSave();render()}break;
+  case 'undo':if(undo.length){const u=JSON.parse(undo.pop());if(!Array.isArray(u.teams)||!u.teams.every(isTeam))break;S=u;pick=null;try{localStorage.setItem(KEY,JSON.stringify({s:S}))}catch(e){}queueSave();render()}break;
   case 'save':if(saveState==='locked')askCode();else if(!ready)boot();else save();break;
   case 'copy':copyText();break;
+  case 'reload':location.reload();break;
   case 'scheme':lsSet(SCHEME_KEY,document.documentElement.dataset.scheme==='dark'?'light':'dark');applyScheme();break;
   case 'code':{const v=$('codeIn').value.trim();if(!v){$('codeIn').focus();break}lsSet(CODEKEY,v);$('codeIn').value='';$('codemsg').textContent='Checking…';ready=false;boot();break}
   case 'backup':{const n=$('bknote');downloads.save({filename:`lineup-board-backup-${today()}.json`,data:JSON.stringify({app:'lineup-board',v:1,saved:new Date().toISOString(),state:S},null,1)}).then(()=>{n.textContent='Backup saved. Send the file to your other device, open this app there, and tap Restore from backup.'},e=>{n.textContent=e&&e.code==='declined'?'Backup cancelled.':'Couldn’t save the backup file.'});break}
@@ -761,6 +771,7 @@ document.addEventListener('pointerup',endDrag);document.addEventListener('pointe
 
 try{view={'#gametime':'game','#games':'stats'}[location.hash]||'lineup'}catch(_){}
 render();
+addEventListener('error',e=>{try{$('errmsg').textContent='Something went wrong: '+(e.message||'unknown error')+'. Your data is saved.';$('errbar').hidden=false}catch(_){}});
 const SCHEME_KEY='lb-scheme';
 function applyScheme(){let s=lsGet(SCHEME_KEY);if(s!=='light'&&s!=='dark')s=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.scheme=s;const b=$('modesw');if(b)b.setAttribute('aria-checked',String(s==='dark'))}
 applyScheme();try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(!lsGet(SCHEME_KEY))applyScheme()})}catch(e){}

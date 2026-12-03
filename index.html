@@ -110,6 +110,7 @@ tfoot td{font-size:14px;color:var(--mute)}
 .rrow input[type=checkbox]{min-height:0;width:20px;height:20px}
 .rrow.isout input[type=text],.rrow.isout select{opacity:.55}
 .rrow select.prim{font-weight:600}
+.codebox{margin:12px 0;border:2px solid var(--ball)}.coderow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
 .filebtn{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:var(--panel);cursor:pointer}
 .del.arm{background:var(--warn);color:#fff;border-color:var(--warn)}
 .settings{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:14px}
@@ -261,6 +262,7 @@ textarea.in{min-height:70px;margin:0;font:16px/1.4 Barlow,sans-serif}
 <div class="wrap">
  <p class="note" id="savenote">Every change saves automatically.</p>
  <textarea id="copybox" hidden readonly aria-label="Lineup text to copy"></textarea>
+ <div class="card codebox" id="codebox" hidden><h3>Enter your team code</h3><p class="mute" id="codemsg" style="margin:4px 0 10px"></p><div class="coderow"><input type="password" id="codeIn" autocomplete="current-password" aria-label="Team code" placeholder="Team code"><button class="primary" data-act="code">Unlock</button></div></div>
  <div class="subtabs" role="tablist"><button data-act="view" data-v="lineup" id="vbL">Lineup</button><button data-act="view" data-v="game" id="vbG">Gametime</button><button data-act="view" data-v="stats" id="vbS">Games &amp; stats</button></div>
  <div id="viewLineup">
  <div class="card linefor"><div class="lfrow"><label>Lineup for<select id="lineFor" aria-label="Which game this lineup is for"></select></label></div><div id="lfInfo"></div></div>
@@ -321,7 +323,7 @@ textarea.in{min-height:70px;margin:0;font:16px/1.4 Barlow,sans-serif}
   </div>
  </section>
   <section class="sec">
-   <div class="sechead"><h2>Backup</h2><p>This app saves on this device. To move your teams to another phone or iPad, save a backup here, send it to that device, then tap Restore there.</p></div>
+   <div class="sechead"><h2>Backup</h2><p>Your teams sync online automatically. A backup file is an extra safety copy you can keep or restore from.</p></div>
    <div class="tools" style="margin:0"><button data-act="backup">Save backup file</button><label class="filebtn" for="restoreFile">Restore from backup</label><input type="file" id="restoreFile" accept="application/json,.json" hidden></div>
    <p class="mute" id="bknote" style="font-size:15px"></p>
   </section>
@@ -388,10 +390,12 @@ function snapLine(t){return {order:(t.order||[]).slice(),def:JSON.parse(JSON.str
 function loadLine(t,l){if(!l)return;t.order=(l.order||[]).slice();t.def=JSON.parse(JSON.stringify(l.def||[]));t.innings=l.innings||t.innings;const o=new Set(l.out||[]);t.players.forEach(p=>{p.out=o.has(p.id)})}
 function syncLine(t){t.games=t.games||[];const l=snapLine(t);const g=t.lineFor&&t.games.find(x=>x.id===t.lineFor);if(g){g.lineup=l;if(!(g.log&&g.log.length)&&!Object.values(g.stats||{}).some(s=>Object.keys(s).length)){const out=new Set(l.out);g.stats={};t.players.filter(p=>!out.has(p.id)).forEach(p=>g.stats[p.id]={})}}else{t.lineFor=null;t.work=l}}
 function switchLine(t,gid){syncLine(t);const g=gid&&t.games.find(x=>x.id===gid);t.lineFor=g?g.id:null;loadLine(t,g?(g.lineup||t.work):t.work);syncLine(t)}
-function changed(){syncLine(T());try{localStorage.setItem(KEY,JSON.stringify({s:S}))}catch(e){}queueSave();render()}
+const UNSYNC='lb-unsynced',CODEKEY='lb-code';
+const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}},lsSet=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}};
+function changed(){syncLine(T());try{localStorage.setItem(KEY,JSON.stringify({s:S}))}catch(e){}lsSet(UNSYNC,'1');queueSave();render()}
 const stable=o=>JSON.stringify(o,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.keys(v).sort().reduce((a,x)=>(a[x]=v[x],a),{}):v);
 const tid=t=>t.id||(t.id='t'+Math.random().toString(36).slice(2,8));
-function setStatus(){const b=$('save');if(!b)return;const m={loading:['Loading…',''],saving:['Saving…',''],saved:['✓ Saved','ok'],error:['Not saved · tap to retry','bad'],local:['✓ Saved','ok']}[saveState]||['',''];b.textContent=m[0];b.className='status '+m[1]}
+function setStatus(){const b=$('save');if(!b)return;const m={loading:['Connecting…',''],saving:['Saving…',''],saved:['✓ Synced','ok'],error:['Not saved · tap to retry','bad'],offline:['Offline · saved here','ok'],local:['✓ Saved','ok'],locked:['Locked','bad']}[saveState]||['',''];b.textContent=m[0];b.className='status '+m[1]}
 function queueSave(){if(!db||!ready){setStatus();return}clearTimeout(timer);saveState='saving';setStatus();timer=setTimeout(flush,700)}
 async function flush(){clearTimeout(timer);timer=null;if(!db||!ready)return;let err=null;const jobs=[];
  const items=S.teams.map(t=>['teams/'+tid(t),t]).concat([['board/meta',{teams:S.teams.map(tid),active:S.active||0}]]);
@@ -399,24 +403,43 @@ async function flush(){clearTimeout(timer);timer=null;if(!db||!ready)return;let 
   jobs.push(db.doc(path).set(JSON.parse(j)).then(()=>{lastJ[path]=j},e=>{err=e}).finally(()=>writing.delete(path)))}
  if(jobs.length){saveState='saving';setStatus()}
  await Promise.all(jobs);
- if(err){saveState='error';setStatus();$('savenote').textContent=err.code==='quota_exceeded'?'The board is full and couldn’t save. Delete some old games to make room.':'Couldn’t save just now. It will keep trying, or tap the Save button.';timer=setTimeout(flush,5000);return}
+ if(err){if(err.code==='team_code'){askCode();return}
+  saveState=navigator.onLine===false||err.code==='unavailable'?'offline':'error';setStatus();
+  $('savenote').textContent=saveState==='offline'?'No connection right now. Everything is saved on this device and will sync when you’re back online.':(err.code==='quota_exceeded'?'The board is too large to save. Delete some old games to make room.':'Couldn’t sync just now. It will keep trying, or tap the status button.');
+  timer=setTimeout(flush,saveState==='offline'?8000:5000);return}
  const left=items.some(([p,o])=>lastJ[p]!==stable(o));if(left&&!timer){timer=setTimeout(flush,300);return}
- if(!timer){saveState='saved';setStatus()}}
+ if(!timer){saveState='saved';setStatus();lsSet(UNSYNC,null)}}
 const save=()=>{if(db&&ready)flush()};
 function applyRemote(){if(drag||(document.activeElement&&/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName))){remoteWaiting=true;return}remoteWaiting=false;render()}
 document.addEventListener('focusout',()=>{if(remoteWaiting)setTimeout(applyRemote,50)});
-async function boot(){try{db=window.claude?await window.claude.use('db'):null}catch(e){db=null}
- if(!db){saveState='local';setStatus();$('savenote').textContent='This view can’t save to your account, so changes stay on this device. Open the board from its own page in Claude to save everywhere.';return}
- const to=ms=>new Promise((_,no)=>setTimeout(()=>no({code:'timeout'}),ms));
+// Shared online storage: a Netlify Function (netlify/functions/api.mjs) backed by Netlify Blobs.
+const API={async req(method,url,body){let r;try{r=await fetch(url,{method,cache:'no-store',headers:{'content-type':'application/json','x-team-code':lsGet(CODEKEY)||''},body})}catch(e){throw{code:'unavailable'}}
+  if(r.status===401)throw{code:'team_code'};if(r.status===413)throw{code:'quota_exceeded'};if(!r.ok)throw{code:'unavailable',status:r.status};return r.json()}};
+const snapOf=(id,data,exists)=>({id,exists,data:()=>data,metadata:{hasPendingWrites:false,fromCache:false}});
+const netDb={doc:path=>({get:async()=>{const r=await API.req('GET','/api/doc?path='+encodeURIComponent(path));return snapOf(path.split('/').pop(),r.data,!!r.exists)},
+  set:async d=>{await API.req('PUT','/api/doc?path='+encodeURIComponent(path),JSON.stringify(d))}}),
+ collection:()=>({onSnapshot:next=>{let busy=false;const poll=async()=>{if(busy||document.hidden||!ready)return;busy=true;
+   try{const r=await API.req('GET','/api/list');next({docChanges:()=>(r.docs||[]).map(d=>({type:'modified',doc:snapOf(d.id,d.data,true)}))});if(saveState==='offline'&&!timer)flush()}catch(e){}busy=false};
+   const iv=setInterval(poll,10000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});addEventListener('focus',poll);addEventListener('online',()=>{poll();if(lsGet(UNSYNC))flush()});return()=>clearInterval(iv)}})};
+function askCode(msg){saveState='locked';setStatus();const c=$('codebox');c.hidden=false;$('codemsg').textContent=msg||'This board is locked with a team code. Enter it once on this device.';setTimeout(()=>$('codeIn').focus(),50)}
+let booting=false;
+async function boot(){if(booting)return;booting=true;db=/^https?:$/.test(location.protocol)?netDb:null;
+ if(!db){booting=false;saveState='local';setStatus();$('savenote').textContent='Opened from a file, so changes stay on this device. Open the app from its web link to sync with your team.';return}
+ saveState='loading';setStatus();
+ const to=ms=>new Promise((_,no)=>setTimeout(()=>no({code:'unavailable'}),ms));
  try{const m=await Promise.race([db.doc('board/meta').get(),to(12000)]);
-  if(m.exists){const md=m.data()||{},ids=md.teams||[];const docs=await Promise.all(ids.map(id=>db.doc('teams/'+id).get()));
+  const keepLocal=!!(lsGet(UNSYNC)&&localDraft);
+  if(m.exists&&!keepLocal){const md=m.data()||{},ids=md.teams||[];const docs=await Promise.all(ids.map(id=>db.doc('teams/'+id).get()));
    const teams=docs.filter(d=>d.exists).map(d=>{const o=JSON.parse(JSON.stringify(d.data()));lastJ['teams/'+d.id]=stable(o);return o});
-   if(teams.length){S={active:Math.min(+md.active||0,teams.length-1),teams};lastJ['board/meta']=stable({teams:S.teams.map(tid),active:S.active});undo=[]}}
-  ready=true;$('savenote').textContent=m.exists?'Every change saves automatically, on any device you open this board from.':(localDraft?'Saved the changes from this device to your board. From now on every change saves automatically.':'Every change saves automatically, on any device you open this board from.');
-  S.teams.forEach(t=>{tid(t);if(!t.work)syncLine(t)});render();await flush();if(saveState!=='error'){saveState='saved';setStatus()}
+   if(teams.length){const mine=+S.active||0;S={active:Math.min(mine,teams.length-1),teams};lastJ['board/meta']=stable({teams:S.teams.map(tid),active:+md.active||0});undo=[];try{localStorage.setItem(KEY,JSON.stringify({s:S}))}catch(e){}}}
+  ready=true;$('codebox').hidden=true;
+  $('savenote').textContent=keepLocal&&m.exists?'Synced the changes you made offline on this device. Everyone using the app now sees the same lineups and stats.':'Everyone using this app shares the same lineups, games and stats. Changes sync automatically.';
+  S.teams.forEach(t=>{tid(t);if(!t.work)syncLine(t)});render();await flush();if(saveState==='saving'||saveState==='loading'){saveState='saved';setStatus()}
   db.collection('teams').onSnapshot(snap=>{let hit=false;snap.docChanges().forEach(ch=>{if(ch.type==='removed'||ch.doc.metadata.hasPendingWrites)return;const path='teams/'+ch.doc.id,o=JSON.parse(JSON.stringify(ch.doc.data()||{})),j=stable(o);
-    if(j===lastJ[path]||writing.has(path)||timer)return;const i=S.teams.findIndex(t=>t.id===ch.doc.id);if(i<0)return;lastJ[path]=j;S.teams[i]=o;hit=true});if(hit){undo=[];applyRemote()}},e=>{});
- }catch(e){saveState='error';setStatus();$('savenote').textContent='Couldn’t reach your saved board yet. Changes are kept on this device; it will try again.';setTimeout(()=>{if(!ready)boot()},8000)}}
+    if(j===lastJ[path]||writing.has(path)||timer)return;let i=S.teams.findIndex(t=>t.id===ch.doc.id);lastJ[path]=j;if(i<0){S.teams.push(o)}else S.teams[i]=o;hit=true});if(hit){undo=[];try{localStorage.setItem(KEY,JSON.stringify({s:S}))}catch(e){}applyRemote()}},e=>{});
+ }catch(e){if(e&&e.code==='team_code'){booting=false;askCode();return}
+  saveState='offline';setStatus();$('savenote').textContent='Can’t reach the team database right now. Everything is saved on this device and will sync when you’re back online.';setTimeout(()=>{if(!ready)boot()},8000)}
+ booting=false}
 
 if(S.seeded){S.teams.forEach(t=>{t.def=[];for(let i=0;i<t.innings;i++)autofill(t,i)});delete S.seeded}
 S.teams.forEach(t=>{tid(t);t.games=t.games||[];if(!t.work)syncLine(t)});
@@ -690,8 +713,9 @@ function act(el){const a=el.dataset.act,t=T(),id=el.dataset.id;if(a!=='del')arme
    $('nName').value=$('nNum').value=$('nPref').value='';$('nPrim').value='';changed();$('nNum').focus();break}
   case 'del':if(armed===id){snap();t.players=t.players.filter(p=>p.id!==id);armed=null;changed()}else{armed=id;render()}break;
   case 'undo':if(undo.length){S=JSON.parse(undo.pop());pick=null;try{localStorage.setItem(KEY,JSON.stringify({s:S}))}catch(e){}queueSave();render()}break;
-  case 'save':save();break;
+  case 'save':if(saveState==='locked')askCode();else if(!ready)boot();else save();break;
   case 'copy':copyText();break;
+  case 'code':{const v=$('codeIn').value.trim();if(!v){$('codeIn').focus();break}lsSet(CODEKEY,v);$('codeIn').value='';$('codemsg').textContent='Checking…';ready=false;boot();break}
   case 'backup':{const n=$('bknote');downloads.save({filename:`lineup-board-backup-${today()}.json`,data:JSON.stringify({app:'lineup-board',v:1,saved:new Date().toISOString(),state:S},null,1)}).then(()=>{n.textContent='Backup saved. Send the file to your other device, open this app there, and tap Restore from backup.'},e=>{n.textContent=e&&e.code==='declined'?'Backup cancelled.':'Couldn’t save the backup file.'});break}
   case 'print':openSheet();break;
   case 'closesheet':$('sheet').hidden=true;break;
@@ -711,7 +735,7 @@ document.addEventListener('change',e=>{const el=e.target,t=T();
  if(el.dataset.g){const g=t.games.find(x=>x.id===gsel);if(!g)return;snap();g[el.dataset.g]=el.dataset.g==='us'||el.dataset.g==='them'?(el.value===''?'':String(Math.max(0,parseInt(el.value,10)||0))):el.value.trim();changed();return}
  if(el.dataset.pn){const g=t.games.find(x=>x.id===gsel);if(!g||!g.stats[el.dataset.pn])return;snap();g.stats[el.dataset.pn].note=el.value.trim();changed();return}
  if(el.dataset.t){snap();const f=el.dataset.t;if(f==='name')t.name=el.value.trim()||'Team';else if(f==='format')t.format=+el.value;else t.innings=Math.max(1,Math.min(12,parseInt(el.value,10)||7));changed()}});
-document.addEventListener('keydown',e=>{if(e.key==='Enter'&&['nName','nNum','nPref'].includes(e.target.id))act({dataset:{act:'add'}})});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&['nName','nNum','nPref'].includes(e.target.id))act({dataset:{act:'add'}});if(e.key==='Enter'&&e.target.id==='codeIn')act({dataset:{act:'code'}})});
 
 let drag=null;
 function dragTo(y){const d=drag;if(!d)return;let before=null;for(const it of d.ol.children){if(it===d.li)continue;const r=it.getBoundingClientRect();if(y<r.top+r.height/2){before=it;break}}
@@ -728,7 +752,7 @@ document.addEventListener('pointerup',endDrag);document.addEventListener('pointe
 
 try{view={'#gametime':'game','#games':'stats'}[location.hash]||'lineup'}catch(_){}
 render();
-saveState='local';setStatus();$('savenote').textContent='Every change saves on this device automatically and works offline. Use Backup at the bottom of the Lineup tab to copy your teams to another device.';
+boot();
 downloads={save:async({filename,data})=>{const type=/\.pdf$/.test(filename)?'application/pdf':/\.png$/.test(filename)?'image/png':'application/json';
  const blob=data instanceof Blob?data:new Blob([data],{type});const file=new File([blob],filename,{type});
  if(navigator.canShare&&navigator.share&&/iPhone|iPad|iPod|Android/.test(navigator.userAgent)&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file]});return{status:'saved'}}catch(e){if(e&&e.name==='AbortError')throw{code:'declined'}}}

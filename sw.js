@@ -1,6 +1,6 @@
 // Lineup Board service worker: caches the app so it opens instantly and works offline.
 // Bump VERSION whenever you change index.html so phones pick up the new copy.
-const VERSION = 'lineup-board-v2';
+const VERSION = 'lineup-board-v3';
 const FONTS = 'lineup-fonts';
 const CORE = ['./', './index.html', './manifest.json', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png'];
 
@@ -20,6 +20,9 @@ self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
+
+  // Team database calls always go to the network.
+  if (url.origin === self.location.origin && url.pathname.startsWith('/api/')) return;
 
   // The app page: try the network first so updates arrive, fall back to the saved copy offline.
   if (req.mode === 'navigate') {

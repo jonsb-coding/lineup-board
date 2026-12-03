@@ -2,6 +2,11 @@
 [build]
   publish = "."
 
+# Team database (Netlify Function + Netlify Blobs).
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
+
 # Always check for a fresh service worker and page so updates reach phones quickly.
 [[headers]]
   for = "/sw.js"

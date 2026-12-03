@@ -1,0 +1,10 @@
+{
+  "name": "lineup-board",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Softball lineup board web app with a shared team database on Netlify Blobs",
+  "type": "module",
+  "dependencies": {
+    "@netlify/blobs": "^8.1.0"
+  }
+}

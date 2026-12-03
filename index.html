@@ -115,6 +115,7 @@ tfoot td{font-size:14px;color:var(--mute)}
 #errbar button{background:#fff;color:#b3261e;border:0;font-weight:700}
 .appfoot{margin-top:40px;padding:20px;border-radius:16px;background:var(--panel);border:1px solid var(--line);display:grid;gap:12px}
 .appfoot h3{margin:0}.appfoot p{margin:4px 0 0;color:var(--mute);font-size:15px}
+.seasonbar{margin-bottom:14px}.sbrow{display:flex;flex-wrap:wrap;gap:10px;align-items:end;justify-content:space-between}.sbrow label{display:grid;gap:4px;font-size:14px;color:var(--mute);font-weight:600}.sbrow select{font-weight:600;color:var(--ink);min-width:180px}
 .gitem{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:stretch}
 .gitem .gdet{font-size:14px;padding:0 12px}
 .gaddcard{margin-bottom:14px}.gaddcard h3{margin-bottom:2px}
@@ -130,6 +131,7 @@ tfoot td{font-size:14px;color:var(--mute)}
 .leaders li{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
 .leaders li span{color:var(--mute);font-size:14px}.leaders li strong{font-variant-numeric:tabular-nums}
 .ovlast{margin:6px 0 0;font-size:15px}
+button:disabled{opacity:.45;cursor:default}
 .filebtn{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:var(--panel);cursor:pointer}
 .del.arm{background:var(--warn);color:#fff;border-color:var(--warn)}
 .settings{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:14px}
@@ -363,13 +365,15 @@ textarea.in{min-height:70px;margin:0;font:16px/1.4 Barlow,sans-serif}
  <div id="viewGame" hidden><div id="gt"></div></div>
  <div id="viewGames" hidden>
   <div class="sechead"><h2 id="recTitle">Games</h2><span class="mute" id="recLine"></span></div>
-  <div class="card gaddcard"><h3>Add a game</h3><div class="lfnew"><label>Date<input type="date" id="gaDate"></label><label>Opponent<input type="text" id="gaOpp" placeholder="Who are you playing?"></label><button class="primary" data-act="gadd">Add game</button></div><p class="mute" style="margin:8px 0 0;font-size:14px">It uses the lineup open in the Lineup tab. Tap a game to keep score in Gametime.</p></div>
+  <div class="card seasonbar"><div class="sbrow"><label>Season<select id="seasonSel" aria-label="Season"></select></label><div id="seasonTools"></div></div></div>
+  <div class="card gaddcard"><h3>Add a game</h3><div class="lfnew"><label>Date<input type="date" id="gaDate"></label><label>Opponent<input type="text" id="gaOpp" placeholder="Who are you playing?"></label><button class="primary" data-act="gameadd">Add game</button></div><p class="mute" style="margin:8px 0 0;font-size:14px">It uses the lineup open in the Lineup tab. Tap a game to keep score in Gametime.</p></div>
   <div class="glist" id="glist"></div>
   <div class="card gedit" id="gedit" hidden></div>
  </div>
  <div id="viewStats" hidden>
   <section>
-   <div class="sechead"><h2>Season stats</h2><p>Tap a column to sort. AVG = H/AB · SC AVG = strong contact/AB · OBP = (H+BB)/(AB+BB) · SLG = total bases/AB</p></div>
+   <div class="sbrow" style="margin-bottom:14px"><label>Season<select id="seasonSel2" aria-label="Season"></select></label></div>
+   <div class="sechead"><h2 id="statsTitle">Season stats</h2><p>Tap a column to sort. AVG = H/AB · SC AVG = strong contact/AB · OBP = (H+BB)/(AB+BB) · SLG = total bases/AB</p></div>
    <div class="scroll"><table id="season" class="season"></table></div>
   </section>
   <section class="sec">
@@ -599,10 +603,20 @@ const res=g=>g.us===''||g.them===''||g.us==null||g.them==null||(+g.us===0&&+g.th
 const line=s=>{s=s||{};const b=[];const AB=+s.AB||0,H=+s.H||0;if(AB||H)b.push(`${H}-for-${AB}`);
  [['2B','2B'],['3B','3B'],['HR','HR'],['RBI','RBI'],['R','R'],['BB','BB'],['K','K'],['E','E'],['SC','strong'],['WC','weak']].forEach(([k,l])=>{const v=+s[k]||0;if(v)b.push(v>1?`${v} ${l}`:l)});return b.join(' · ')||'No stats yet'};
 const f3=(n,d)=>d?(n/d).toFixed(3).replace(/^0(?=\.)/,''):'-';
-function totals(t,pid){const o={G:0};STATS.forEach(([k])=>o[k]=0);for(const g of t.games||[]){const s=g.stats&&g.stats[pid];if(!s)continue;o.G++;STATS.forEach(([k])=>o[k]+=+s[k]||0)}
+const seasonsOf=t=>{if(!Array.isArray(t.seasons)||!t.seasons.length)t.seasons=[{id:'se1',name:'Season 1'}];const f=t.seasons[0].id;(t.games||[]).forEach(g=>{if(!g.season||!t.seasons.some(s=>s.id===g.season))g.season=f});return t.seasons};
+const viewSeasonOf=t=>{const ss=seasonsOf(t);const v=lsGet('lb-season-'+tid(t));return v==='all'||ss.some(s=>s.id===v)?v:ss[ss.length-1].id};
+const seasonGames=t=>{const v=viewSeasonOf(t);return (t.games||[]).filter(g=>v==='all'||g.season===v)};
+const seasonName=(t,id)=>id==='all'?'All seasons':((seasonsOf(t).find(s=>s.id===id)||{}).name||'Season');
+let sRename=false;
+function totals(t,pid){const o={G:0};STATS.forEach(([k])=>o[k]=0);for(const g of seasonGames(t)){const s=g.stats&&g.stats[pid];if(!s)continue;o.G++;STATS.forEach(([k])=>o[k]+=+s[k]||0)}
  const one=o.H-o['2B']-o['3B']-o.HR;o.AVG=o.AB?o.H/o.AB:-1;o.SCA=o.AB?o.SC/o.AB:-1;o.OBP=(o.AB+o.BB)?(o.H+o.BB)/(o.AB+o.BB):-1;o.SLG=o.AB?(one+2*o['2B']+3*o['3B']+4*o.HR)/o.AB:-1;return o}
-function newGame(t,line){syncLine(t);const l=JSON.parse(JSON.stringify(line||snapLine(t)));const out=new Set(l.out||[]);const st={};t.players.filter(p=>!out.has(p.id)).forEach(p=>st[p.id]={});const g={id:'g'+Date.now().toString(36),date:today(),opp:'',us:'',them:'',notes:'',stats:st,lineup:l};t.games.unshift(g);return g}
-function renderStats(){const t=T();t.games=t.games||[];const G=t.games.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+function newGame(t,line){syncLine(t);const l=JSON.parse(JSON.stringify(line||snapLine(t)));const out=new Set(l.out||[]);const st={};t.players.filter(p=>!out.has(p.id)).forEach(p=>st[p.id]={});const g={id:'g'+Date.now().toString(36),date:today(),opp:'',us:'',them:'',notes:'',stats:st,lineup:l};{const v=viewSeasonOf(t);g.season=v==='all'?seasonsOf(t).slice(-1)[0].id:v}t.games.unshift(g);return g}
+function renderStats(){const t=T();t.games=t.games||[];const G=seasonGames(t).slice().sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+ {const ss=seasonsOf(t),vs=viewSeasonOf(t);const opts=ss.map(s=>`<option value="${s.id}"${s.id===vs?' selected':''}>${esc(s.name)}</option>`).join('')+`<option value="all"${vs==='all'?' selected':''}>All seasons</option>`;
+  ['seasonSel','seasonSel2'].forEach(id=>{const e=$(id);if(e)e.innerHTML=opts});
+  const sb=$('seasonTools');if(sb)sb.innerHTML=sRename&&vs!=='all'?`<div class="coderow"><input type="text" id="sNameIn" value="${esc(seasonName(t,vs))}" aria-label="Season name" maxlength="40"><button class="primary" data-act="ssave">Save</button></div><div class="tools" style="margin-top:6px"><button data-act="scancel">Cancel</button></div>`
+   :`<div class="tools" style="margin:0"><button data-act="srename" ${vs==='all'?'disabled':''}>Rename</button><button data-act="snew">Start new season</button></div>`;
+  const st=$('statsTitle');if(st)st.textContent=vs==='all'?'All-time stats':`${seasonName(t,vs)} stats`}
  const rec={W:0,L:0,T:0};let rf=0,ra=0;G.forEach(g=>{const r=res(g);if(r){rec[r]++;rf+=+g.us;ra+=+g.them}});
  $('recTitle').textContent=`${t.name} games`;
  $('recLine').textContent=G.length?`Record ${rec.W}-${rec.L}${rec.T?'-'+rec.T:''} · Runs scored ${rf}, allowed ${ra} · ${G.length} game${G.length>1?'s':''}`:'';
@@ -612,7 +626,7 @@ function renderStats(){const t=T();t.games=t.games||[];const G=t.games.slice().s
  if(!g){ed.hidden=true;gsel=null}else{ed.hidden=false;g.stats=g.stats||{};
   const inG=lineupOf(t,g).map(id=>P(t,id)),notIn=t.players.filter(p=>!g.stats[p.id]);
   ed.innerHTML=`<div class="gtools"><h2>${esc(fdate(g.date))} vs ${esc(g.opp||'Opponent TBD')}</h2><div class="tools" style="margin:0"><button data-act="glineup">${g.id===t.lineFor?'Lineup (open now)':'Edit this game’s lineup'}</button><button data-act="gclose">Done</button></div></div>
-  <div class="gfields"><label>Date<input type="date" data-g="date" value="${esc(g.date)}"></label><label>Opponent<input type="text" data-g="opp" value="${esc(g.opp)}" placeholder="Team name"></label>
+  <div class="gfields"><label>Date<input type="date" data-g="date" value="${esc(g.date)}"></label><label>Opponent<input type="text" data-g="opp" value="${esc(g.opp)}" placeholder="Team name"></label><label>Season<select data-g="season">${seasonsOf(t).map(s=>`<option value="${s.id}"${s.id===g.season?' selected':''}>${esc(s.name)}</option>`).join('')}</select></label>
   <label>${esc(t.name)} runs<input type="number" min="0" inputmode="numeric" data-g="us" value="${esc(g.us)}"></label><label>Their runs<input type="number" min="0" inputmode="numeric" data-g="them" value="${esc(g.them)}"></label>
   <label class="wide">Game notes<textarea class="in" data-g="notes" placeholder="How the game went, what to work on">${esc(g.notes)}</textarea></label></div>
   <h3>Player stats</h3><p class="mute" style="margin:2px 0 0;font-size:14px">Tap a player to log their stats and a note.</p>
@@ -665,10 +679,10 @@ function gtPosList(t,g){const L=g.lineup||{def:t.def,innings:t.innings},N=L.inni
  ${i!==(num(g.inn)||1)?`<button class="gpnow" data-act="gtpinn" data-d="0">Back to this inning (${num(g.inn)||1})</button>`:''}
  <ul>${posOf(t).map(x=>{const p=P(t,d[x]);return `<li><b>${x}</b><span>${p?esc(p.name):'<em>Open</em>'}<small>${NAMES[x]}</small></span></li>`}).join('')}</ul>
  ${sit.length?`<p class="gpsit"><b>Sitting:</b> ${sit.map(p=>esc(p.name)).join(', ')}</p>`:''}</aside>`}
-function renderOverview(){const t=T(),G=(t.games||[]).slice(),td=today();
+function renderOverview(){const t=T(),G=(t.games||[]).slice(),SG=seasonGames(t),vs=viewSeasonOf(t),td=today();
  const up=G.filter(g=>(g.date||'')>=td&&!res(g)).sort((a,b)=>(a.date||'').localeCompare(b.date||''));
  const live=G.find(g=>g.id===t.live&&g.date===td);const next=live||up[0];
- const done=G.filter(g=>res(g)).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+ const done=SG.filter(g=>res(g)).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
  const rec={W:0,L:0,T:0};let rf=0,ra=0;done.forEach(g=>{rec[res(g)]++;rf+=num(g.us);ra+=num(g.them)});
  const pl=t.players.map(p=>({p,o:totals(t,p.id)}));const tt={};STATS.forEach(([k])=>tt[k]=pl.reduce((n,r)=>n+r.o[k],0));
  const one=tt.H-tt['2B']-tt['3B']-tt.HR,f=(n,d)=>f3(n,d);
@@ -686,7 +700,7 @@ function renderOverview(){const t=T(),G=(t.games||[]).slice(),td=today();
    <div class="tools"><button class="primary" data-act="gplay" data-id="${next.id}">${live?'Back to gametime':'Open gametime'}</button><button data-act="ovlineup" data-id="${next.id}">Lineup</button></div>`
   :`<p class="ovlast">No upcoming game yet.</p><div class="tools"><button class="primary" data-act="view" data-v="games">Add a game</button></div>`}
  </div>
- <div class="card"><h3>Season</h3>
+ <div class="card"><h3>${esc(seasonName(t,vs))}</h3>
   <div class="tiles"><div class="tile"><b>${rec.W}-${rec.L}${rec.T?'-'+rec.T:''}</b><span>Record</span></div><div class="tile"><b>${rf}</b><span>Runs scored</span></div><div class="tile"><b>${ra}</b><span>Runs allowed</span></div><div class="tile"><b>${rf-ra>0?'+':''}${rf-ra}</b><span>Run difference</span></div></div>
   ${last?`<p class="ovlast">Last game: <b>${res(last)==='W'?'Won':res(last)==='L'?'Lost':'Tied'} ${esc(last.us)}–${esc(last.them)}</b> vs ${esc(last.opp||'Opponent TBD')}, ${esc(fdate(last.date))}</p>`:'<p class="ovlast mute">No finished games yet.</p>'}
  </div>
@@ -696,7 +710,7 @@ function renderOverview(){const t=T(),G=(t.games||[]).slice(),td=today();
  </div>
  <div class="card"><h3>Team leaders</h3>${L?`<ul class="leaders">${L}</ul><p class="mute" style="font-size:13px;margin:6px 0 0">Averages need at least ${minAB} at-bats.</p>`:'<p class="mute" style="font-size:15px">Leaders show up after your first scored game.</p>'}
   <div class="tools"><button data-act="view" data-v="stats">All stats</button></div></div>
- <div class="card"><h3>Roster</h3><div class="tiles"><div class="tile"><b>${t.players.length}</b><span>Players</span></div><div class="tile"><b>${G.length}</b><span>Games</span></div><div class="tile"><b>${t.format}</b><span>Fielders</span></div></div><div class="tools"><button data-act="view" data-v="roster">Edit roster</button></div></div>
+ <div class="card"><h3>Roster</h3><div class="tiles"><div class="tile"><b>${t.players.length}</b><span>Players</span></div><div class="tile"><b>${SG.length}</b><span>Games</span></div><div class="tile"><b>${t.format}</b><span>Fielders</span></div></div><div class="tools"><button data-act="view" data-v="roster">Edit roster</button></div></div>
  </div>`}
 function renderGT(){const t=T(),g=t.games.find(x=>x.id===t.live),el=$('gt');
  if(!g){const recent=t.games.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')).slice(0,4);
@@ -766,7 +780,11 @@ function act(el){const a=el.dataset.act,t=T(),id=el.dataset.id;if(a!=='del')arme
    else if(a==='gtus'){snap();g.us=String(Math.max(0,num(g.us)+(+el.dataset.d)));changed()}
    else if(a==='gtthem'){snap();g.them=String(Math.max(0,num(g.them)+(+el.dataset.d)));changed()}
   break;}
-  case 'gadd':{snap();syncLine(t);const g=newGame(t,snapLine(t));g.date=$('gaDate').value||today();g.opp=($('gaOpp').value||'').trim();$('gaOpp').value='';gsel=null;changed();break}
+  case 'srename':sRename=true;render();setTimeout(()=>{const i=$('sNameIn');if(i){i.focus();i.select()}},30);break;
+  case 'scancel':sRename=false;render();break;
+  case 'ssave':{const v=viewSeasonOf(t),s=seasonsOf(t).find(x=>x.id===v),nm=($('sNameIn').value||'').trim();if(!s||!nm){sRename=false;render();break}snap();s.name=nm.slice(0,40);sRename=false;changed();break}
+  case 'snew':{snap();const ss=seasonsOf(t);let n=ss.length+1;while(ss.some(s=>s.name==='Season '+n))n++;const s={id:'se'+Date.now().toString(36),name:'Season '+n};ss.push(s);lsSet('lb-season-'+tid(t),s.id);gsel=null;changed();$('savenote').textContent=`Started ${s.name}. New games go into it. Tap Rename to give it a name.`;break}
+  case 'gameadd':{snap();syncLine(t);const g=newGame(t,snapLine(t));g.date=$('gaDate').value||today();g.opp=($('gaOpp').value||'').trim();$('gaOpp').value='';gsel=null;changed();break}
   case 'gplay':{const g=t.games.find(x=>x.id===id);if(!g)break;snap();t.live=g.id;g.inn=num(g.inn)||1;g.outs=num(g.outs);g.bat=num(g.bat);g.log=g.log||[];gtPhase='pick';gtPosInn=null;view='game';setHash();changed();scrollTo(0,0);break}
   case 'ovlineup':{const g=t.games.find(x=>x.id===id);if(!g)break;snap();switchLine(t,g.id);cur=0;pick=null;view='lineup';setHash();changed();scrollTo(0,0);break}
   case 'gdetails':{view='games';gsel=id;gopen=null;setHash();render();const e=$('gedit');if(e)e.scrollIntoView({block:'start'});break}
@@ -815,6 +833,7 @@ function act(el){const a=el.dataset.act,t=T(),id=el.dataset.id;if(a!=='del')arme
 document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(el&&!el.disabled)act(el)});
 document.addEventListener('keydown',e=>{const g=e.target.closest&&e.target.closest('g[data-act]');if(g&&(e.key==='Enter'||e.key===' ')){e.preventDefault();act(g)}});
 document.addEventListener('change',e=>{const el=e.target,t=T();
+ if(el.id==='seasonSel'||el.id==='seasonSel2'){lsSet('lb-season-'+tid(t),el.value);gsel=null;sRename=false;render();return}
  if(el.id==='restoreFile'){const f=el.files&&el.files[0];const n=$('bknote');if(!f)return;f.text().then(txt=>{let d;try{d=JSON.parse(txt)}catch(_){d=null}const st=d&&(d.state||d);
    if(!st||!Array.isArray(st.teams)||!st.teams.length||!st.teams.every(x=>x&&Array.isArray(x.players))){n.textContent='That file isn’t a lineup board backup.';return}
    snap();S=st;S.active=Math.min(+S.active||0,S.teams.length-1);S.teams.forEach(x=>{tid(x);x.games=x.games||[];if(!x.work)syncLine(x)});cur=0;pick=null;gsel=null;
@@ -825,7 +844,7 @@ document.addEventListener('change',e=>{const el=e.target,t=T();
  if(el.dataset.g){const g=t.games.find(x=>x.id===gsel);if(!g)return;snap();g[el.dataset.g]=el.dataset.g==='us'||el.dataset.g==='them'?(el.value===''?'':String(Math.max(0,parseInt(el.value,10)||0))):el.value.trim();changed();return}
  if(el.dataset.pn){const g=t.games.find(x=>x.id===gsel);if(!g||!g.stats[el.dataset.pn])return;snap();g.stats[el.dataset.pn].note=el.value.trim();changed();return}
  if(el.dataset.t){snap();const f=el.dataset.t;if(f==='name')t.name=el.value.trim()||'Team';else if(f==='format')t.format=+el.value;else t.innings=Math.max(1,Math.min(12,parseInt(el.value,10)||7));changed()}});
-document.addEventListener('keydown',e=>{if(e.key==='Enter'&&['nName','nNum','nPref'].includes(e.target.id))act({dataset:{act:'add'}});if(e.key==='Enter'&&e.target.id==='codeIn')act({dataset:{act:'code'}})});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='sNameIn')act({dataset:{act:'ssave'}});if(e.key==='Enter'&&['nName','nNum','nPref'].includes(e.target.id))act({dataset:{act:'add'}});if(e.key==='Enter'&&e.target.id==='codeIn')act({dataset:{act:'code'}})});
 
 let drag=null;
 function dragTo(y){const d=drag;if(!d)return;let before=null;for(const it of d.ol.children){if(it===d.li)continue;const r=it.getBoundingClientRect();if(y<r.top+r.height/2){before=it;break}}
